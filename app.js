@@ -449,83 +449,70 @@ $("#editForm").addEventListener("submit", async (e) => {
 });
 
 // ------------------------------------------------------------------ tools
-// app = id of the app in the hub (apps/hub/config.json); port = where it normally listens on the Mac.
+// Three small cards (Create, videoedit, Control panel) + one plain RunPod button.
+// app = id of the app in the hub (apps/hub/config.json). Away from the Mac's hub a card is just its grey name and
+// "npm start": a ▶ button on a Mac (robotlabs-studio:// link, see ON_MAC), plain grey text anywhere else.
 const TOOLS = [
   {
-    id: "create", hero: true, name: "Create", help: "create",
-    what: "Images, video, 3D and audio on the home PC or on RunPod. Projects, Library, Storyboard, LoRA training: all inside.",
-    opens: [{ label: "PC", app: "comfy-local", port: 4242 }, { label: "RunPod", app: "comfy-runpod", port: 4243 }],
-    kinds: [["Image", "?tab=image"], ["Video", "?tab=video"], ["3D", "?tab=3d"], ["Audio", "?tab=audio"]],
-    subs: [["Library", "library.html"], ["Project files", "project.html"], ["Storyboard", "storyboard.html"], ["Characters", "characters.html"], ["Guide", "guide.html"]],
+    id: "create", name: "Create", help: "create",
+    opens: [{ label: "PC", app: "comfy-local" }, { label: "RunPod", app: "comfy-runpod" }],
+    subs: [["Image", "?tab=image"], ["Video", "?tab=video"], ["3D", "?tab=3d"], ["Audio", "?tab=audio"],
+      ["Library", "library.html"], ["Project files", "project.html"], ["Storyboard", "storyboard.html"], ["Characters", "characters.html"], ["Guide", "guide.html"]],
   },
-  { id: "videoedit", name: "videoedit", help: "videoedit", what: "Finished video: join clips, upscale, music, DaVinci.", opens: [{ label: "", app: "comfy-video", port: 4244 }] },
-  { id: "panel", name: "Control panel", help: "panel", what: "PC status, free VRAM, pod URL, pCloud projects, every doc.", panel: true },
-  { id: "runpod", name: "RunPod", help: "runpod", what: "Rent a GPU (L40S, 48 GB) when the PC isn't enough.", web: [["RunPod console ↗", "https://www.runpod.io/console/pods"]] },
+  { id: "videoedit", name: "videoedit", help: "videoedit", opens: [{ label: "", app: "comfy-video" }] },
+  { id: "panel", name: "Control panel", help: "panel", panel: true },
 ];
+const RUNPOD = "https://www.runpod.io/console/pods";
 const starting = new Set();
 
 function appState(id) { return mac?.apps?.find((a) => a.id === id) || null; }
 
 function toolHtml(t) {
-  const macOnly = !!(t.opens || t.panel);
-  const off = macOnly && !mac;
-  const badge = macOnly ? `<span class="badge mac">Mac only</span>` : `<span class="badge any">works anywhere</span>`;
-  let acts = "", status = "", subs = "";
+  if (!mac) {
+    const cmd = ON_MAC
+      ? `<a class="cmd" href="${LAUNCH}" data-launch title="Start the tools on this Mac">▶ npm start</a>`
+      : `<code class="cmd">npm start</code>`;
+    return `
+    <article class="tool off ${ON_MAC ? "" : "far"}">
+      <div class="h"><h3>${esc(t.name)}</h3>${cmd}<button class="q" data-help="local" aria-label="How to open ${esc(t.name)}">?</button></div>
+    </article>`;
+  }
+  let acts = "";
   if (t.opens) {
     acts = t.opens.map((o) => {
       const s = appState(o.app);
       const label = t.name + (o.label ? ` · ${o.label}` : "");
-      if (off) return `<span class="button">${esc(o.label ? `Open · ${o.label}` : "Open")}</span>`;
       if (s?.running) return `<a class="button primary" href="${esc(s.url)}" target="_blank">Open${o.label ? ` · ${esc(o.label)}` : ""} ↗</a>`;
       const busy = starting.has(o.app);
       return `<button data-start="${o.app}" data-label="${esc(label)}" ${busy ? "disabled" : ""}>${busy ? "Starting…" : `Start${o.label ? ` · ${esc(o.label)}` : ""}`}</button>`;
     }).join("");
-    if (mac) {
-      status = t.opens.map((o) => {
-        const s = appState(o.app);
-        return `<span class="status"><span class="dot ${s?.running ? "on" : ""}"></span>${esc(o.label || t.name)} ${s?.running ? `running :${s.port}` : "stopped"}</span>`;
-      }).join(" ");
-    }
   }
+  if (t.panel) acts = `<a class="button primary" href="/panel/" target="_blank">Open ↗</a>`;
+  let subs = "";
   if (t.subs) {
     const s = appState("comfy-local");
     const base = s?.running ? s.url : "";
-    const links = (list) => `<div class="subs">${list.map(([n, p]) => (base
+    subs = `<div class="subs">${t.subs.map(([n, p]) => (base
       ? `<a href="${esc(base)}/${p}" target="_blank">${esc(n)}</a>`
       : `<a class="dim" title="Start Create · PC first">${esc(n)}</a>`)).join("")}</div>`;
-    subs = (t.kinds ? links(t.kinds) : "") + links(t.subs);
   }
-  if (t.panel) acts = off ? `<span class="button">Open</span>` : `<a class="button primary" href="/panel/" target="_blank">Open ↗</a>`;
-  if (t.web) acts += t.web.map(([n, u]) => `<a class="button" href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join("");
-  // on a Mac "npm start" is the button that starts everything; elsewhere it stays grey and does nothing
-  const cmd = ON_MAC
-    ? `<a class="cmd" href="${LAUNCH}" data-launch title="Start the tools on this Mac">▶ npm start</a>`
-    : `<code>npm start</code>`;
-  const howto = off
-    ? `<div class="howto ${ON_MAC ? "" : "far"}">On the Mac: ${cmd}<button class="q" data-help="local" aria-label="How to open it on the Mac">?</button></div>`
-    : "";
   return `
-    <article class="tool ${t.hero ? "hero" : ""} ${off ? "off" : ""}">
-      <div class="h"><h3>${esc(t.name)}</h3>${badge}<button class="q" data-help="${t.help}" aria-label="What is ${esc(t.name)}">?</button></div>
-      <p class="what">${esc(t.what)}</p>
-      ${status ? `<div class="acts">${status}</div>` : ""}
+    <article class="tool">
+      <div class="h"><h3>${esc(t.name)}</h3><button class="q" data-help="${t.help}" aria-label="What is ${esc(t.name)}">?</button></div>
       <div class="acts">${acts}</div>
       ${subs}
-      ${howto}
     </article>`;
 }
 
 function renderTools() {
-  const intro = mac
-    ? `<p class="tools-intro">You're on the Mac: every tool works from here. <button class="q" data-help="where">?</button></p>`
-    : `<p class="tools-intro">Grey = runs on the Mac only. <button class="q" data-help="where">?</button></p>`;
-  $("#tools").innerHTML = intro + `<div class="tools">${TOOLS.map(toolHtml).join("")}</div>`;
+  $("#tools").innerHTML = `<div class="tools">${TOOLS.map(toolHtml).join("")}</div>
+    <div class="tools-more"><a class="button" href="${RUNPOD}" target="_blank" rel="noopener">RunPod console ↗</a></div>`;
 }
 
 $("#tools").addEventListener("click", async (e) => {
   if (e.target.closest("[data-launch]")) {
     // the link itself goes to the Mac app; say what to expect
-    toast("Starting on this Mac: a tab opens on localhost:4240 in a few seconds. Nothing? Press ? next to it.");
+    toast("Starting on this Mac: a tab opens on localhost:4240 in a few seconds. Nothing? Press the ? next to it.");
     return;
   }
   const b = e.target.closest("[data-start]");

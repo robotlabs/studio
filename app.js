@@ -66,7 +66,9 @@ const HELP = {
     <ol><li>On the Mac, click <b>npm start</b> (on any grey card). The first time the browser asks to open
     "robotlabs studio": allow it, and tick "always".</li>
     <li>A tab opens on <a href="http://localhost:4240/?view=tools">localhost:4240</a>: this page with Start / Open on every tool.
-    Nothing else starts by itself: each tool starts when you press its button.</li></ol>
+    Nothing else starts by itself: each tool starts when you press its button.</li>
+    <li>To turn it all off (the Mac keeps it on until it restarts): in Terminal
+    <code>cd ~/io/git/robotlabs/robotlabs-genai-studio && npm stop</code>. If Create still has renders queued it asks first.</li></ol>
     <p class="dim">Nothing happens? The Mac app that answers the click is missing: in Terminal
     <code>cd ~/io/git/robotlabs/robotlabs-genai-studio && npm run home:mac</code>, once. Or the old way: <code>${CMD}</code></p>
     <p class="dim">On the phone or another computer it can't work: the tools live on the Mac.</p>`],

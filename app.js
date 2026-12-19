@@ -13,6 +13,10 @@ const REPO = "robotlabs/ideas";
 const API = (LOCAL && new URLSearchParams(location.search).get("api")) || "https://api.github.com";
 const KEY = "studio:key:" + API; // one remembered key per API, so a test never touches the real one
 const DEFAULT_TAGS = ["3d", "games", "movie", "comfy"];
+// A Mac (an iPad says "Macintosh" too, but has touch points). There "npm start" on a grey tool card is a
+// robotlabs-studio:// link: the "robotlabs studio" app (npm run home:mac) starts the hub and opens localhost:4240.
+const ON_MAC = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+const LAUNCH = "robotlabs-studio://start";
 
 let view = "ideas", tag = "", q = "", openId = "";
 let mac = null;     // the hub's /api/state when this page is served by the hub on the Mac
@@ -56,12 +60,16 @@ const HELP = {
     <p><b>Everywhere</b> (this page online, also on the phone): <b>Ideas</b>, the RunPod console, the ideas repo on GitHub.</p>
     <p><b>On the Mac only</b> (grey when you are online): Create, videoedit, Control panel. They run on the Mac and drive
     the PC or the pod, so a public page can't reach them.</p>
-    <p>To use them, open the local page on the Mac:</p>
-    <ol><li>Terminal: <code>${CMD}</code></li><li>It opens <a href="http://localhost:4240/?view=tools">localhost:4240</a>: this same page, with the tools live.</li></ol>`],
+    <p>To use them, on the Mac click <b>npm start</b> on a grey card: it opens
+    <a href="http://localhost:4240/?view=tools">localhost:4240</a>, this same page with the tools live.</p>`],
   local: ["Open the local page", `
-    <ol><li>On the Mac, Terminal: <code>${CMD}</code></li>
-    <li>The browser opens <a href="http://localhost:4240/?view=tools">localhost:4240</a>: this page with Start / Open on every tool.</li>
-    <li>Nothing else opens: each tool starts only when you press its button.</li></ol>`],
+    <ol><li>On the Mac, click <b>npm start</b> (on any grey card). The first time the browser asks to open
+    "robotlabs studio": allow it, and tick "always".</li>
+    <li>A tab opens on <a href="http://localhost:4240/?view=tools">localhost:4240</a>: this page with Start / Open on every tool.
+    Nothing else starts by itself: each tool starts when you press its button.</li></ol>
+    <p class="dim">Nothing happens? The Mac app that answers the click is missing: in Terminal
+    <code>cd ~/io/git/robotlabs/robotlabs-genai-studio && npm run home:mac</code>, once. Or the old way: <code>${CMD}</code></p>
+    <p class="dim">On the phone or another computer it can't work: the tools live on the Mac.</p>`],
   login: ["How the login works", `
     <p>Username and password unlock a GitHub key that is stored <b>encrypted</b> in this page. The key can only read and
     write the private repo <b>robotlabs/ideas</b>.</p>
@@ -83,8 +91,7 @@ const HELP = {
   runpod: ["RunPod", `
     <p>A rented GPU (L40S, 48 GB) for what the 12 GB of the PC can't do. You pay by the hour: stop the pod when done.</p>
     <p><b>Today</b>: start the pod in the RunPod console, run the commands in its terminal, paste its URL in the Control panel,
-    then Create → Open · RunPod.</p>
-    <p><b>Next</b>: "Prepare a pod": say what you need and a script sets the pod up for you.</p>`],
+    then Create → Open · RunPod.</p>`],
 };
 function help(id) {
   const [title, html] = HELP[id] || ["?", ""];
@@ -444,13 +451,14 @@ $("#editForm").addEventListener("submit", async (e) => {
 const TOOLS = [
   {
     id: "create", hero: true, name: "Create", help: "create",
-    what: "Images, video and 3D on the home PC or on RunPod. Projects, Library, Storyboard, LoRA training: all inside.",
+    what: "Images, video, 3D and audio on the home PC or on RunPod. Projects, Library, Storyboard, LoRA training: all inside.",
     opens: [{ label: "PC", app: "comfy-local", port: 4242 }, { label: "RunPod", app: "comfy-runpod", port: 4243 }],
+    kinds: [["Image", "?tab=image"], ["Video", "?tab=video"], ["3D", "?tab=3d"], ["Audio", "?tab=audio"]],
     subs: [["Library", "library.html"], ["Project files", "project.html"], ["Storyboard", "storyboard.html"], ["Characters", "characters.html"], ["Guide", "guide.html"]],
   },
   { id: "videoedit", name: "videoedit", help: "videoedit", what: "Finished video: join clips, upscale, music, DaVinci.", opens: [{ label: "", app: "comfy-video", port: 4244 }] },
   { id: "panel", name: "Control panel", help: "panel", what: "PC status, free VRAM, pod URL, pCloud projects, every doc.", panel: true },
-  { id: "runpod", name: "RunPod", help: "runpod", what: "Rent a GPU (L40S, 48 GB) when the PC isn't enough.", web: [["RunPod console ↗", "https://www.runpod.io/console/pods"]], soon: "Prepare a pod for me" },
+  { id: "runpod", name: "RunPod", help: "runpod", what: "Rent a GPU (L40S, 48 GB) when the PC isn't enough.", web: [["RunPod console ↗", "https://www.runpod.io/console/pods"]] },
 ];
 const starting = new Set();
 
@@ -480,15 +488,19 @@ function toolHtml(t) {
   if (t.subs) {
     const s = appState("comfy-local");
     const base = s?.running ? s.url : "";
-    subs = `<div class="subs">${t.subs.map(([n, p]) => (base
+    const links = (list) => `<div class="subs">${list.map(([n, p]) => (base
       ? `<a href="${esc(base)}/${p}" target="_blank">${esc(n)}</a>`
       : `<a class="dim" title="Start Create · PC first">${esc(n)}</a>`)).join("")}</div>`;
+    subs = (t.kinds ? links(t.kinds) : "") + links(t.subs);
   }
   if (t.panel) acts = off ? `<span class="button">Open</span>` : `<a class="button primary" href="/panel/" target="_blank">Open ↗</a>`;
   if (t.web) acts += t.web.map(([n, u]) => `<a class="button" href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join("");
-  if (t.soon) acts += `<button disabled title="coming next">${esc(t.soon)} · soon</button>`;
+  // on a Mac "npm start" is the button that starts everything; elsewhere it stays grey and does nothing
+  const cmd = ON_MAC
+    ? `<a class="cmd" href="${LAUNCH}" data-launch title="Start the tools on this Mac">▶ npm start</a>`
+    : `<code>npm start</code>`;
   const howto = off
-    ? `<div class="howto">On the Mac: <code>npm start</code> → <a href="http://localhost:4240/?view=tools">localhost:4240</a><button class="q" data-help="local" aria-label="How to open it on the Mac">?</button></div>`
+    ? `<div class="howto ${ON_MAC ? "" : "far"}">On the Mac: ${cmd}<button class="q" data-help="local" aria-label="How to open it on the Mac">?</button></div>`
     : "";
   return `
     <article class="tool ${t.hero ? "hero" : ""} ${off ? "off" : ""}">
@@ -509,6 +521,11 @@ function renderTools() {
 }
 
 $("#tools").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-launch]")) {
+    // the link itself goes to the Mac app; say what to expect
+    toast("Starting on this Mac: a tab opens on localhost:4240 in a few seconds. Nothing? Press ? next to it.");
+    return;
+  }
   const b = e.target.closest("[data-start]");
   if (!b || !mac) return;
   const id = b.dataset.start;

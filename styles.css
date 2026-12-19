@@ -60,9 +60,6 @@ textarea { resize: vertical; min-height: 110px; }
 .tabs { display: flex; gap: 2px; padding: 3px; background: var(--panel); border: 1px solid var(--border); border-radius: 11px; margin-left: auto; }
 .tabs button { border: 0; background: transparent; color: var(--dim); padding: 6px 16px; border-radius: 8px; }
 .tabs button.on { background: var(--panel-2); color: var(--text); }
-.where { display: flex; align-items: center; gap: 6px; }
-.pill { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border); color: var(--dim); white-space: nowrap; }
-.pill.mac { color: var(--ok); border-color: rgba(61, 220, 132, 0.4); }
 
 main { max-width: 1100px; margin: 0 auto; padding: 18px 16px 60px; }
 
@@ -160,7 +157,6 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
   .top { flex-wrap: wrap; gap: 8px 10px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); }
   .tabs { order: 3; width: 100%; margin: 0; }
   .tabs button { flex: 1; }
-  .where { margin-left: auto; }
   main { padding: 14px 12px 50px; }
   .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .idea .thumb { aspect-ratio: 4 / 3; }

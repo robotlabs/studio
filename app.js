@@ -56,12 +56,6 @@ for (const d of document.querySelectorAll("dialog")) d.addEventListener("click",
 // ------------------------------------------------------------------ the "?" popups
 const CMD = "cd ~/io/git/robotlabs/robotlabs-genai-studio && npm start";
 const HELP = {
-  where: ["What works where", `
-    <p><b>Everywhere</b> (this page online, also on the phone): <b>Ideas</b>, the RunPod console, the ideas repo on GitHub.</p>
-    <p><b>On the Mac only</b> (grey when you are online): Create, videoedit, Control panel. They run on the Mac and drive
-    the PC or the pod, so a public page can't reach them.</p>
-    <p>To use them, on the Mac click <b>npm start</b> on a grey card: it opens
-    <a href="http://localhost:4240/?view=tools">localhost:4240</a>, this same page with the tools live.</p>`],
   local: ["Open the local page", `
     <ol><li>On the Mac, click <b>npm start</b> (on any grey card). The first time the browser asks to open
     "robotlabs studio": allow it, and tick "always".</li>
@@ -114,12 +108,6 @@ $("#tabs").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (b) { view = b.dataset.view; showView(); }
 });
-
-function renderWhere() {
-  const w = $("#where");
-  w.textContent = mac ? "● On the Mac" : LOCAL ? "Local" : "Online";
-  w.className = "pill" + (mac ? " mac" : "");
-}
 
 // ------------------------------------------------------------------ login
 async function startIdeas() {
@@ -542,14 +530,12 @@ async function refreshMac() {
     const r = await fetch("/api/state", { cache: "no-store" });
     mac = r.ok ? await r.json() : null;
   } catch { mac = null; }
-  renderWhere();
   if (view === "tools") renderTools();
 }
 
 // ------------------------------------------------------------------ start
 st.restore();
 $("#q").value = q;
-renderWhere();
 showView();
 await refreshMac();
 if (LOCAL) setInterval(() => { if (view === "tools" && !document.hidden && !starting.size) refreshMac(); }, 5000);

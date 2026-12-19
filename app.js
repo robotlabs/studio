@@ -60,7 +60,7 @@ const HELP = {
     <ol><li>On the Mac, click <b>npm start</b> (on any grey card). The first time the browser asks to open
     "robotlabs studio": allow it, and tick "always".</li>
     <li>A tab opens on <a href="http://localhost:4240/?view=tools">localhost:4240</a>: this page with Start / Open on every tool.
-    Nothing else starts by itself: each tool starts when you press its button.</li>
+    Nothing else starts by itself: each tool starts when you press its button, and <b>■</b> next to its Open stops it.</li>
     <li>To turn it all off (the Mac keeps it on until it restarts): in Terminal
     <code>cd ~/io/git/robotlabs/robotlabs-genai-studio && npm stop</code>. If Create still has renders queued it asks first.</li></ol>
     <p class="dim">Nothing happens? The Mac app that answers the click is missing: in Terminal
@@ -451,7 +451,7 @@ const TOOLS = [
   { id: "panel", name: "Control panel", help: "panel", panel: true },
 ];
 const RUNPOD = "https://www.runpod.io/console/pods";
-const starting = new Set();
+const starting = new Set(), stopping = new Set();
 
 function appState(id) { return mac?.apps?.find((a) => a.id === id) || null; }
 
@@ -470,7 +470,12 @@ function toolHtml(t) {
     acts = t.opens.map((o) => {
       const s = appState(o.app);
       const label = t.name + (o.label ? ` · ${o.label}` : "");
-      if (s?.running) return `<a class="button primary" href="${esc(s.url)}" target="_blank">Open${o.label ? ` · ${esc(o.label)}` : ""} ↗</a>`;
+      if (s?.running) {
+        // Open + its ■ Stop, joined (Stop = the same as the Control panel's: asks first if Create has renders queued)
+        const busy = stopping.has(o.app);
+        return `<span class="run"><a class="button primary" href="${esc(s.url)}" target="_blank">Open${o.label ? ` · ${esc(o.label)}` : ""} ↗</a>` +
+          `<button class="stop" data-stop="${o.app}" data-label="${esc(label)}" title="Stop ${esc(label)}" aria-label="Stop ${esc(label)}" ${busy ? "disabled" : ""}>${busy ? "…" : "■"}</button></span>`;
+      }
       const busy = starting.has(o.app);
       return `<button data-start="${o.app}" data-label="${esc(label)}" ${busy ? "disabled" : ""}>${busy ? "Starting…" : `Start${o.label ? ` · ${esc(o.label)}` : ""}`}</button>`;
     }).join("");
@@ -503,6 +508,8 @@ $("#tools").addEventListener("click", async (e) => {
     toast("Starting on this Mac: a tab opens on localhost:4240 in a few seconds. Nothing? Press the ? next to it.");
     return;
   }
+  const sb = e.target.closest("[data-stop]");
+  if (sb && mac) return stopApp(sb.dataset.stop, sb.dataset.label);
   const b = e.target.closest("[data-start]");
   if (!b || !mac) return;
   const id = b.dataset.start;
@@ -524,6 +531,33 @@ $("#tools").addEventListener("click", async (e) => {
   }
 });
 
+async function appPost(id, what, body = {}) {
+  const r = await fetch(`/api/apps/${id}/${what}`, { method: "POST", headers: { "Content-Type": "application/json", "X-AI-PC-Tools": "1" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+
+async function stopApp(id, label) {
+  stopping.add(id);
+  renderTools();
+  try {
+    let j = await appPost(id, "stop");
+    if (j.needsConfirm) {
+      // ComfyUI still has renders queued: stopping Create now means they won't be saved to the Mac by themselves
+      if (!confirm(j.message)) return toast(`${label} left running`);
+      j = await appPost(id, "stop", { force: true });
+    }
+    if (!j.ok) throw new Error(j.message || "not stopped");
+    toast(`${label} stopped`);
+  } catch (err) {
+    toast(`${label} didn't stop: ${err.message.split("\n")[0]}`, "error");
+  } finally {
+    stopping.delete(id);
+    await refreshMac();
+  }
+}
+
 async function refreshMac() {
   if (!LOCAL) return;
   try {
@@ -538,5 +572,5 @@ st.restore();
 $("#q").value = q;
 showView();
 await refreshMac();
-if (LOCAL) setInterval(() => { if (view === "tools" && !document.hidden && !starting.size) refreshMac(); }, 5000);
+if (LOCAL) setInterval(() => { if (view === "tools" && !document.hidden && !starting.size && !stopping.size) refreshMac(); }, 5000);
 startIdeas();
